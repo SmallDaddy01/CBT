@@ -1,0 +1,39 @@
+const jwt = require('jsonwebtoken');
+const User = require('../models/User');
+require('dotenv').config();
+
+exports.protect = async (req, res, next) => {
+    // Check for token in cookies
+    let token = req.cookies.accessToken; // Ensure the cookie name matches exactly
+  
+    // If no token, respond with an authorization error
+    if (!token) {
+      return res.status(401).json({ msg: 'No token, authorization denied' });
+    }
+  
+    try {
+      // Verify the token
+      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      
+      // Find the user by ID from the token
+      req.user = await User.findById(decoded.id);
+  
+      // Check if user exists
+      if (!req.user) {
+        return res.status(401).json({ error: 'User not found, authorization denied' });
+      }
+  
+      next(); // Continue to the next middleware or route handler
+    } catch (error) {
+      console.error('Token verification error:', error); // Log the error for debugging
+      res.status(401).json({ error: 'Not authorized, token failed' });
+    }
+  };
+  
+  exports.instructorProtect = (req, res, next) => {
+    // Check if the user role is 'instructor'
+    if (req.user.role !== 'instructor') {
+      return res.status(403).json({ msg: 'Access denied, instructor only' });
+    }
+    next(); // Continue to the next middleware or route handler
+  };
